@@ -68,23 +68,21 @@ final class SubmitIndexNowTest extends TestCase
         });
     }
 
-    public function test_submits_a_shorter_synopsis_backed_by_streams_and_cast(): void
+    public function test_skips_a_short_synopsis_even_with_streams_and_cast(): void
     {
         Http::fake(['indexnow.test/*' => Http::response('', 202)]);
 
-        $supported = $this->createAnime('有資料的新作', str_repeat('介', 80), '2026-11-25 05:10:00');
-        $supported->streams()->create(['region' => 'tw', 'platform' => '巴哈姆特動畫瘋', 'url' => 'https://example.test/s']);
+        $short = $this->createAnime('短介紹的新作', str_repeat('介', 80), '2026-11-25 05:10:00');
+        $short->streams()->create(['region' => 'tw', 'platform' => '巴哈姆特動畫瘋', 'url' => 'https://example.test/s']);
         foreach (['甲', '乙', '丙'] as $order => $actor) {
-            $supported->cast()->create(['character' => "角色{$actor}", 'actor' => $actor, 'sort_order' => $order]);
+            $short->cast()->create(['character' => "角色{$actor}", 'actor' => $actor, 'sort_order' => $order]);
         }
-        $supported->forceFill(['updated_at' => Carbon::parse('2026-11-25 05:10:00')])->saveQuietly();
-        $unsupported = $this->createAnime('只有短介紹', str_repeat('介', 80), '2026-11-25 05:10:00');
+        $short->forceFill(['updated_at' => Carbon::parse('2026-11-25 05:10:00')])->saveQuietly();
 
         $this->artisan('anime:submit-indexnow', ['--since' => '2026-11-25 05:00:00'])
             ->assertSuccessful();
 
-        Http::assertSent(fn (Request $request): bool => in_array("https://example.test/anime/{$supported->id}", $request['urlList'], true)
-            && ! in_array("https://example.test/anime/{$unsupported->id}", $request['urlList'], true));
+        Http::assertSent(fn (Request $request): bool => ! in_array("https://example.test/anime/{$short->id}", $request['urlList'], true));
     }
 
     public function test_skips_without_request_when_nothing_changed(): void
