@@ -133,6 +133,32 @@ final class AcgSecretsParserTest extends TestCase
         $this->assertNull($record['episode_count']);
     }
 
+    public function test_parse_anime_block_excludes_alias_line_from_summary_fallback(): void
+    {
+        $html = '<div class="clear-both acgs-anime-block"><h3 class="entity_localized_name">測試動畫</h3>'
+            .'<div class="anime_summary"><i>其他名稱：Dr. STONE Part 2、石纪元 第3期</i>'
+            .'<div class="clear-both"></div>第三季動畫，分割播放的第二季度。</div></div>';
+
+        $record = (new AcgSecretsParser())->parseAnimeBlock($html, '202310');
+
+        $this->assertSame('第三季動畫，分割播放的第二季度。', $record['summary']);
+        $this->assertSame(['Dr. STONE Part 2', '石纪元 第3期'], $record['aliases']);
+    }
+
+    public function test_parse_anime_block_leaves_summary_empty_without_real_synopsis(): void
+    {
+        $html = '<div class="clear-both acgs-anime-block"><h3 class="entity_localized_name">測試動畫</h3>'
+            .'<div class="anime_summary"><i>其他名稱：Test Anime</i><div class="clear-both"></div></div>'
+            .'<div class="anime_hashtags anime_summary"><a class="anime_hashtag">test_anime</a></div>'
+            .'<div class="anime_copyrightstring anime_summary"><i>© Test Project</i></div>'
+            .'<div class="anime_summary stream-agents"><i>版權持有：</i><a>木棉花</a></div></div>';
+
+        $record = (new AcgSecretsParser())->parseAnimeBlock($html, '202310');
+
+        $this->assertSame('', $record['summary']);
+        $this->assertSame(['Test Anime'], $record['aliases']);
+    }
+
     public function test_parse_anime_block_normalizes_or_drops_non_absolute_link_urls(): void
     {
         $html = '<div class="acgs-anime-block"><div class="anime_link_group">'

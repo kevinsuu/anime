@@ -3,24 +3,10 @@ import { isIndexableAnime } from '../../../app/utils/indexability'
 interface SitemapAnimeItem {
   id: number
   description: string | null
-  episode_count: number | null
-  streams?: unknown[]
-  cast?: unknown[]
   air_date: string | null
   updated_at: string | null
   season_year: number | null
   season_code: string | null
-}
-
-// Same rule the detail page uses for its robots meta, so the sitemap never
-// lists a page that answers `noindex`.
-function isIndexableItem(item: SitemapAnimeItem): boolean {
-  return isIndexableAnime({
-    description: item.description,
-    episodeCount: item.episode_count,
-    streamCount: item.streams?.length ?? 0,
-    castCount: item.cast?.length ?? 0
-  })
 }
 
 export default defineSitemapEventHandler(async () => {
@@ -60,7 +46,9 @@ export default defineSitemapEventHandler(async () => {
     return { loc: `/?year=${year}&season=${season}`, lastmod: lastmod || undefined }
   })
   const animeUrls = results.flat()
-    .filter(isIndexableItem)
+    // Same rule the detail page uses for its robots meta, so the sitemap never
+    // lists a page that answers `noindex`.
+    .filter(isIndexableAnime)
     .map((item) => ({
       loc: `/anime/${item.id}`,
       lastmod: item.updated_at || item.air_date || undefined

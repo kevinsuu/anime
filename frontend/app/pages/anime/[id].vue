@@ -186,12 +186,7 @@ const externalSourceLinks = computed(() => (anime.value?.externalIds ?? [])
 const seoDescription = computed(() => answerSummary.value.slice(0, 160))
 const isIndexablePage = computed(() => {
   const currentAnime = anime.value
-  return currentAnime !== undefined && isIndexableAnime({
-    description: currentAnime.description,
-    episodeCount: currentAnime.episodeCount,
-    streamCount: currentAnime.streams.length,
-    castCount: currentAnime.cast.length
-  })
+  return currentAnime !== undefined && isIndexableAnime(currentAnime)
 })
 const animeStructuredData = computed(() => {
   if (!anime.value) return {}
