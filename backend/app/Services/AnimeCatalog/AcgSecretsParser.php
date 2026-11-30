@@ -65,7 +65,7 @@ final class AcgSecretsParser
 
         $summary = $this->firstNonEmpty($xpath, './/div[contains(@class,"anime_story")]');
         if ($summary === '') {
-            $summary = $this->firstNonEmpty($xpath, './/div[contains(@class,"anime_summary")]');
+            $summary = $this->summaryWithoutAliases($xpath);
         }
 
         $coverImage = $this->coverImage($xpath);
@@ -170,6 +170,34 @@ final class AcgSecretsParser
         return trim($collapsed ?? $text);
     }
 
+    /**
+     * Synopsis of a plain "anime_summary" block, without its leading
+     * <i>其他名稱：…</i> line. Hashtag, copyright and stream-agent blocks share
+     * the class name but carry extra classes, so they are not matched.
+     */
+    private function summaryWithoutAliases(DOMXPath $xpath): string
+    {
+        $blocks = $xpath->query('.//div[normalize-space(@class)="anime_summary"]');
+        if ($blocks === false) {
+            return '';
+        }
+
+        foreach ($blocks as $block) {
+            $text = '';
+            $textNodes = $xpath->query('.//text()[not(ancestor::i[contains(., "其他名稱")])]', $block);
+            foreach ($textNodes ?: [] as $textNode) {
+                $text .= $textNode->textContent;
+            }
+
+            $text = $this->clean($text);
+            if ($text !== '') {
+                return $text;
+            }
+        }
+
+        return '';
+    }
+
     private function coverImage(DOMXPath $xpath): string
     {
         $coverElements = $xpath->query(
@@ -230,8 +258,9 @@ final class AcgSecretsParser
             }
         }
 
-        // "其他名稱：..." line carried inside a summary block.
-        $summaryNodes = $xpath->query('.//div[contains(@class,"anime_summary")]//i | .//div[contains(@class,"anime_summary")]');
+        // "其他名稱：..." line carried inside a summary block. Only the <i> holds
+        // names; the rest of the block is synopsis text.
+        $summaryNodes = $xpath->query('.//div[contains(@class,"anime_summary")]//i');
         if ($summaryNodes !== false) {
             foreach ($summaryNodes as $node) {
                 $text = $this->clean($node->textContent);
