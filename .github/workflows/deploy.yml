@@ -101,6 +101,9 @@ jobs:
 
   deploy:
     needs: build-and-push
+    permissions:
+      contents: read
+      packages: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -117,6 +120,34 @@ jobs:
             echo EOF
           } >> "$GITHUB_ENV"
 
+      - name: Log in to GHCR on the runner
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Stream release images over SSH
+        shell: bash
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          key="$(mktemp)"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > "$key"
+          unset DEPLOY_SSH_KEY
+          images=()
+          for service in backend scheduler frontend; do
+            image="ghcr.io/kevinsuu/anime-$service:$RELEASE_TAG"
+            docker pull "$image"
+            images+=("$image")
+          done
+          docker save "${images[@]}" | gzip -1 | ssh -i "$key" -o BatchMode=yes -o StrictHostKeyChecking=accept-new "$DEPLOY_USER@$DEPLOY_HOST" docker load
+
       - name: Deploy over SSH
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
@@ -127,8 +158,6 @@ jobs:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
-          # Sequential image pulls with retries can exceed the default timeout
-          # on a busy or bandwidth-limited host.
           command_timeout: 60m
           envs: DEPLOY_PATH,RELEASE_TAG,COMPOSE_B64
           script: |
@@ -158,8 +187,7 @@ jobs:
             }
             # Keep only this release and the previous one for each app image,
             # so a rollback stays possible while older releases cannot fill
-            # the disk. Runs before the pull as well: a full disk otherwise
-            # fails the pull and the post-deploy cleanup never gets to run.
+            # the disk. Runs before and after activation.
             # Volumes (MySQL data, cover thumbnails) are never touched.
             prune_old_release_images() {
               for spec in \
@@ -196,7 +224,7 @@ jobs:
             PREVIOUS_BACKEND_TAG="$(image_tag_from_env BACKEND_IMAGE)"
             PREVIOUS_SCHEDULER_TAG="$(image_tag_from_env SCHEDULER_IMAGE)"
             PREVIOUS_FRONTEND_TAG="$(image_tag_from_env FRONTEND_IMAGE)"
-            echo "Freeing disk space before pulling ${RELEASE_TAG}..."
+            echo "Freeing disk space before activating ${RELEASE_TAG}..."
             df -h / || true
             prune_old_release_images || echo "Warning: pre-pull image cleanup failed." >&2
             set_env_var() {
@@ -208,26 +236,13 @@ jobs:
                 echo "${key}=${value}" >> .env
               fi
             }
+            for service in backend scheduler frontend; do
+              docker image inspect "ghcr.io/kevinsuu/anime-$service:$RELEASE_TAG" >/dev/null
+            done
             set_env_var BACKEND_IMAGE "ghcr.io/kevinsuu/anime-backend:${RELEASE_TAG}"
             set_env_var SCHEDULER_IMAGE "ghcr.io/kevinsuu/anime-scheduler:${RELEASE_TAG}"
             set_env_var FRONTEND_IMAGE "ghcr.io/kevinsuu/anime-frontend:${RELEASE_TAG}"
-            pull_attempt=1
-            max_pull_attempts=5
-            while true; do
-              echo "Pulling production images (attempt ${pull_attempt}/${max_pull_attempts})..."
-              if docker compose --parallel 1 pull; then
-                break
-              fi
-              if [ "$pull_attempt" -ge "$max_pull_attempts" ]; then
-                echo "Failed to pull production images after ${max_pull_attempts} attempts." >&2
-                exit 1
-              fi
-              retry_delay=$((pull_attempt * 15))
-              echo "Image pull failed; retrying in ${retry_delay}s." >&2
-              sleep "$retry_delay"
-              pull_attempt=$((pull_attempt + 1))
-            done
-            docker compose up -d --remove-orphans
+            docker compose up -d --no-deps --pull never backend scheduler frontend
             prune_old_release_images || echo "Warning: post-deploy image cleanup failed." >&2
             cleanup_unused_images
             df -h / || true
