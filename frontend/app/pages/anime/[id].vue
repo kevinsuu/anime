@@ -433,6 +433,11 @@ useHead({
                   </dd>
                 </div>
               </dl>
+              <NuxtLink
+                v-if="anime.seasonYear"
+                :to="{ path: '/catalog', query: { year: String(anime.seasonYear) } }"
+                class="mt-3 inline-block text-sm text-primary-700 underline"
+              >查看 {{ anime.seasonYear }} 年其他動畫</NuxtLink>
             </div>
           </section>
 

@@ -65,11 +65,12 @@ final class SubmitIndexNow extends Command
 
         Anime::query()
             ->where('updated_at', '>=', $since)
-            ->select(['id', 'description', 'season_year', 'season_code'])
+            ->with('streams:id,anime_id,platform,url')
+            ->select(['id', 'description', 'air_date', 'episode_count', 'season_year', 'season_code'])
             ->orderBy('id')
             ->each(function (Anime $anime) use ($siteUrl, &$animeUrls, &$seasonUrls): void {
                 // Thin pages are noindex on the frontend; pushing them wastes crawl budget.
-                if (AnimeIndexability::isIndexable($anime->description)) {
+                if (AnimeIndexability::isIndexable($anime->description, $anime->air_date, $anime->episode_count, $anime->streams)) {
                     $animeUrls[] = "{$siteUrl}/anime/{$anime->id}";
                 }
                 if ($anime->season_year && in_array($anime->season_code, self::SEASON_CODES, true)) {

@@ -32,4 +32,14 @@ final class AnimeIndexabilityTest extends TestCase
         $this->assertFalse(AnimeIndexability::isIndexable(''));
         $this->assertFalse(AnimeIndexability::isIndexable(null));
     }
+
+    public function test_complete_viewing_details_can_replace_a_long_synopsis(): void
+    {
+        $streams = [(object) ['platform' => 'OceanVeil', 'url' => 'https://oceanveil.net/anime_titles/522']];
+        $this->assertTrue(AnimeIndexability::isIndexable('短介紹', '2026-10-04', 8, $streams));
+        $this->assertFalse(AnimeIndexability::isIndexable(null, null, 8, $streams));
+        $this->assertFalse(AnimeIndexability::isIndexable(null, '2026-10-04', 0, $streams));
+        $streams[0]->url = '#';
+        $this->assertFalse(AnimeIndexability::isIndexable(null, '2026-10-04', 8, $streams));
+    }
 }

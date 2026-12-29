@@ -18,3 +18,14 @@ describe('isIndexableAnime', () => {
     expect(isIndexableAnime({ description: null })).toBe(false)
   })
 })
+
+it('accepts complete viewing facts in API and normalized formats only', () => {
+  const streams = [{ platform: 'OceanVeil', url: 'https://oceanveil.net/anime_titles/522' }]
+  const item = { description: '短介紹', streams, airDate: '2026-10-04', episodeCount: 8 }
+  expect(isIndexableAnime(item)).toBe(true)
+  expect(isIndexableAnime({ description: null, streams, air_date: item.airDate, episode_count: 8 })).toBe(true)
+  expect(isIndexableAnime({ ...item, airDate: null })).toBe(false)
+  expect(isIndexableAnime({ ...item, episodeCount: 0 })).toBe(false)
+  expect(isIndexableAnime({ ...item, streams: [{ platform: 'X', url: '#' }] })).toBe(false)
+  expect(isIndexableAnime({ description: '😀'.repeat(80) })).toBe(false)
+})

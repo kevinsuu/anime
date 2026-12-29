@@ -14,12 +14,12 @@
   不含原始 query 的 payload URL 將另一個年份、季度或篩選結果套到目前頁面。
 - sitemap 只收錄已有作品的季度（含下一年度，新季度片單一公布即可被發現），季度 `lastmod` 取該季作品
   最新的更新時間；沒有作品的季度頁輸出 `noindex, follow`。API 暫時失敗時不輸出 noindex，避免誤讓
-  搜尋引擎移除頁面。sitemap 另收錄具獨立閱讀價值的作品頁，並輸出 `index, follow`：故事介紹至少 160 個非空白字元，
+  搜尋引擎移除頁面。sitemap 另收錄具獨立閱讀價值的作品頁，並輸出 `index, follow`：故事介紹至少 160 個非空白字元，或同時有播出日期、正整數集數與具名 HTTP(S) 觀看連結，
   不含「其他名稱」別名行（爬取時已剔除）。2026-11 曾放寬為 60 字加第一方資料，但 GSC 顯示 160 字以上的頁面
   仍有約八成「已檢索 - 目前尚未建立索引」，因此恢復 160 字。
   詳情頁、sitemap 與 IndexNow 共用同一規則。其他作品詳情仍可正常瀏覽，但會輸出 `noindex, follow`，避免
   大量薄內容頁分散網站的索引訊號。作品 `lastmod` 使用資料實際更新時間，舊資料才以播出日補位。
-- 每週排程 import 後以 IndexNow 推送本次變動的首頁、季度頁與可索引作品頁（`anime:submit-indexnow`），
+- 每週排程會提前 35 天嘗試取得下一季片單，空結果保留原快照，尚未發布的未來季度記入 deferred。import 後以 IndexNow 推送本次變動的首頁、季度頁與可索引作品頁（`anime:submit-indexnow`），
   讓 Bing（ChatGPT Search、Copilot 的索引來源）不必等下次 sitemap 抓取即可發現新季度。作品頁的可索引規則在
   後端 `AnimeIndexability` 與前端 `app/utils/indexability.ts` 各有一份（兩邊測試案例相同），調整時必須同步。設定方式見
   `deploy/README.md`。
